@@ -66,3 +66,17 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temp_dir:
         test_empty_tasks_csv(Path(temp_dir))
     print("All tests passed.")
+
+
+def test_sunday_records_are_included():
+    # Week Mon 2026-11-02 to Sun 2026-11-08. A task completed on Sunday
+    # afternoon and one due on Sunday must be in this week's numbers.
+    df = pd.read_csv(io.StringIO(
+        "task_id,title,owner,status,priority,created_date,due_date,completed_date,blocker\n"
+        "S-1,Sunday done,Ana,Done,High,2026-11-02,2026-11-08,2026-11-08 15:30,\n"
+        "S-2,Sunday due,Ben,To Do,Low,2026-11-02,2026-11-08,,\n"),
+        parse_dates=["created_date", "due_date", "completed_date"])
+    m = compute_metrics(df, date(2026, 11, 2))
+    assert len(m["done_in_week"]) == 1
+    assert len(m["due_in_week"]) == 2
+    assert len(m["carry_over"]) == 1

@@ -49,11 +49,15 @@ def compute_metrics(df, week_start):
     """Return a dict of report metrics for the week starting week_start."""
     week_end = week_start + timedelta(days=6)
     ws, we = pd.Timestamp(week_start), pd.Timestamp(week_end)
+    # we is Sunday 00:00. A task completed/created/due on Sunday at any
+    # time of day is still in this week, so range checks use the
+    # exclusive end (next Monday 00:00), not Sunday 00:00.
+    we_next = we + pd.Timedelta(days=1)
 
     done = df[df["status"] == "Done"].copy()
-    done_in_week = done[(done["completed_date"] >= ws) & (done["completed_date"] <= we)]
-    created_in_week = df[(df["created_date"] >= ws) & (df["created_date"] <= we)]
-    due_in_week = df[(df["due_date"] >= ws) & (df["due_date"] <= we)]
+    done_in_week = done[(done["completed_date"] >= ws) & (done["completed_date"] < we_next)]
+    created_in_week = df[(df["created_date"] >= ws) & (df["created_date"] < we_next)]
+    due_in_week = df[(df["due_date"] >= ws) & (df["due_date"] < we_next)]
 
     on_time = done_in_week[done_in_week["completed_date"] <= done_in_week["due_date"]]
     on_time_pct = round(100 * len(on_time) / len(done_in_week), 1) if len(done_in_week) else 0.0
@@ -61,7 +65,7 @@ def compute_metrics(df, week_start):
     open_tasks = df[df["status"].isin(OPEN_STATUSES)].copy()
     overdue = open_tasks[open_tasks["due_date"] < we]
     overdue = overdue.assign(age_days=(we - overdue["due_date"]).dt.days)
-    carry_over = open_tasks[open_tasks["due_date"] <= we].copy()
+    carry_over = open_tasks[open_tasks["due_date"] < we_next].copy()
 
     blocked = df[df["status"] == "Blocked"]
 
