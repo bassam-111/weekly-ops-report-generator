@@ -75,3 +75,7 @@ frameworks beyond Pandas. All sample data is fictional.
 - `output/weekly-report-2026-11-02.md` — sample generated report
 - `output/summary-by-owner.csv` — sample per-owner summary
 - `requirements.txt` — pandas, pytest
+
+## License
+
+MIT — see [LICENSE](LICENSE).

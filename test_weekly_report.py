@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from weekly_report import compute_metrics, last_monday, load_tasks, render_markdown
+from weekly_report import compute_metrics, last_monday, load_tasks, main, render_markdown
 
 SAMPLE = """task_id,title,owner,status,priority,created_date,due_date,completed_date,blocker
 A-1,On time task,Ana,Done,High,2026-11-02,2026-11-03,2026-11-03,
@@ -59,15 +59,6 @@ def test_empty_tasks_csv(tmp_path):
     assert list(df.columns) == SAMPLE.splitlines()[0].split(",")
 
 
-if __name__ == "__main__":
-    test_last_monday()
-    test_metrics()
-    test_render_contains_headline()
-    with tempfile.TemporaryDirectory() as temp_dir:
-        test_empty_tasks_csv(Path(temp_dir))
-    print("All tests passed.")
-
-
 def test_sunday_records_are_included():
     # Week Mon 2026-11-02 to Sun 2026-11-08. A task completed on Sunday
     # afternoon and one due on Sunday must be in this week's numbers.
@@ -80,3 +71,44 @@ def test_sunday_records_are_included():
     assert len(m["done_in_week"]) == 1
     assert len(m["due_in_week"]) == 2
     assert len(m["carry_over"]) == 1
+
+
+def test_per_owner_workload():
+    m = compute_metrics(_df(), date(2026, 11, 2))
+    owners = m["per_owner"].set_index("owner").to_dict("index")
+    assert owners["Ana"] == {"total": 3, "done": 2, "open": 1, "blocked": 0}
+    assert owners["Ben"] == {"total": 2, "done": 0, "open": 2, "blocked": 1}
+
+
+def test_week_with_no_completions_reports_zero_on_time():
+    df = _df()
+    df = df[df["status"] != "Done"]
+    m = compute_metrics(df, date(2026, 11, 2))
+    assert len(m["done_in_week"]) == 0
+    assert m["on_time_pct"] == 0.0
+
+
+def test_main_writes_report_and_summary(tmp_path):
+    src = tmp_path / "tasks.csv"
+    src.write_text(SAMPLE, encoding="utf-8")
+    out_dir = tmp_path / "out"
+    assert main(["--input", str(src), "--week-start", "2026-11-02",
+                 "--out-dir", str(out_dir)]) == 0
+    report = (out_dir / "weekly-report-2026-11-02.md").read_text(encoding="utf-8")
+    assert "50.0%" in report and "Blocked task" in report
+    summary = (out_dir / "summary-by-owner.csv").read_text(encoding="utf-8")
+    assert "Ana" in summary and "Ben" in summary
+
+
+if __name__ == "__main__":
+    test_last_monday()
+    test_metrics()
+    test_render_contains_headline()
+    test_sunday_records_are_included()
+    test_per_owner_workload()
+    test_week_with_no_completions_reports_zero_on_time()
+    with tempfile.TemporaryDirectory() as temp_dir:
+        test_empty_tasks_csv(Path(temp_dir))
+    with tempfile.TemporaryDirectory() as temp_dir:
+        test_main_writes_report_and_summary(Path(temp_dir))
+    print("All tests passed.")
