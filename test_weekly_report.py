@@ -100,6 +100,34 @@ def test_main_writes_report_and_summary(tmp_path):
     assert "Ana" in summary and "Ben" in summary
 
 
+def test_malformed_input_is_clear_error(tmp_path, capsys):
+    import pytest
+    bad = tmp_path / "bad.csv"
+    bad.write_text("task_id,title\nA-1,X\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="missing CSV columns"):
+        load_tasks(bad)
+    bad.write_text(SAMPLE.replace("2026-11-04", "not-a-date"), encoding="utf-8")
+    with pytest.raises(ValueError, match="due_date"):
+        load_tasks(bad)
+    bad.write_text("", encoding="utf-8")
+    with pytest.raises(ValueError, match="empty"):
+        load_tasks(bad)
+    # Non-Monday / invalid week-start and missing file: usage errors.
+    assert main(["--week-start", "2026-11-04"]) == 2
+    assert main(["--week-start", "bogus"]) == 2
+    assert main(["--input", str(tmp_path / "nope.csv")]) == 1
+
+
+def test_header_only_csv_generates_empty_report(tmp_path):
+    src = tmp_path / "tasks.csv"
+    src.write_text(SAMPLE.splitlines()[0] + "\n", encoding="utf-8")
+    out_dir = tmp_path / "out"
+    assert main(["--input", str(src), "--week-start", "2026-11-02",
+                 "--out-dir", str(out_dir)]) == 0
+    assert "Tasks completed this week: **0**" in (
+        out_dir / "weekly-report-2026-11-02.md").read_text(encoding="utf-8")
+
+
 if __name__ == "__main__":
     test_last_monday()
     test_metrics()

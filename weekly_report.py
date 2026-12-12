@@ -39,9 +39,35 @@ def last_monday(today=None):
     return today - timedelta(days=today.weekday())
 
 
+REQUIRED_COLUMNS = ["task_id", "title", "owner", "status", "priority",
+                    "created_date", "due_date", "completed_date", "blocker"]
+
+
 def load_tasks(path):
-    df = pd.read_csv(path, parse_dates=DATE_COLS)
-    df["completed_date"] = pd.to_datetime(df["completed_date"], errors="coerce")
+    """Load the task CSV, raising ValueError on malformed input.
+
+    A header-only CSV is valid and returns an empty frame. Blank
+    completed_date is fine (open tasks); blank/unparseable
+    created_date or due_date is not, since every metric needs them.
+    """
+    try:
+        df = pd.read_csv(path, dtype=str, keep_default_na=False)
+    except pd.errors.EmptyDataError:
+        raise ValueError(f"{path} is empty (no header row)") from None
+    missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
+    if missing:
+        raise ValueError(f"missing CSV columns: {', '.join(missing)}")
+    for col in DATE_COLS:
+        raw = df[col].astype(str).str.strip()
+        parsed = pd.to_datetime(raw.replace("", None), errors="coerce")
+        bad = raw.ne("") & parsed.isna()
+        if col != "completed_date":
+            bad = bad | raw.eq("")
+        if bad.any():
+            raise ValueError(
+                f"{int(bad.sum())} row(s) have a missing/invalid {col} "
+                "(expected YYYY-MM-DD)")
+        df[col] = parsed
     return df
 
 
@@ -52,7 +78,7 @@ def compute_metrics(df, week_start):
     # we is Sunday 00:00. A task completed/created/due on Sunday at any
     # time of day is still in this week, so range checks use the
     # exclusive end (next Monday 00:00), not Sunday 00:00.
-    we_next = we + pd.Timedelta(days=1)
+    we_next = we + pd.Timedelta(1, unit="D")
 
     done = df[df["status"] == "Done"].copy()
     done_in_week = done[(done["completed_date"] >= ws) & (done["completed_date"] < we_next)]
@@ -69,17 +95,21 @@ def compute_metrics(df, week_start):
 
     blocked = df[df["status"] == "Blocked"]
 
-    per_owner = (
-        df.groupby("owner")
-        .agg(
-            total=("task_id", "count"),
-            done=("status", lambda s: (s == "Done").sum()),
-            open=("status", lambda s: s.isin(OPEN_STATUSES).sum()),
-            blocked=("status", lambda s: (s == "Blocked").sum()),
+    if df.empty:
+        per_owner = pd.DataFrame(
+            columns=["owner", "total", "done", "open", "blocked"])
+    else:
+        per_owner = (
+            df.groupby("owner")
+            .agg(
+                total=("task_id", "count"),
+                done=("status", lambda s: (s == "Done").sum()),
+                open=("status", lambda s: s.isin(OPEN_STATUSES).sum()),
+                blocked=("status", lambda s: (s == "Blocked").sum()),
+            )
+            .reset_index()
+            .sort_values("total", ascending=False)
         )
-        .reset_index()
-        .sort_values("total", ascending=False)
-    )
 
     def ageing_bucket(age):
         if age <= 3:
@@ -145,8 +175,9 @@ def render_markdown(m):
         lines.append("Nothing blocked this week. 🎉")
     else:
         for _, r in m["blocked"].iterrows():
+            blocker = r["blocker"] if isinstance(r["blocker"], str) and r["blocker"].strip() else "no reason recorded"
             lines.append(f"- **{r['task_id']}** — {r['title']} ({r['owner']}, due {r['due_date'].date()}): "
-                         f"{r['blocker'] or 'no reason recorded'}")
+                         f"{blocker}")
     lines.append("")
     lines.append("## Carry-over into next week")
     lines.append("")
@@ -168,10 +199,23 @@ def render_markdown(m):
 
 def main(argv=None):
     args = parse_args(argv)
-    week_start = (
-        date.fromisoformat(args.week_start) if args.week_start else last_monday()
-    )
-    df = load_tasks(args.input)
+    try:
+        week_start = (
+            date.fromisoformat(args.week_start) if args.week_start else last_monday()
+        )
+    except ValueError:
+        print(f"Error: invalid --week-start {args.week_start!r} "
+              "(expected YYYY-MM-DD)", file=sys.stderr)
+        return 2
+    if week_start.weekday() != 0:
+        print(f"Error: --week-start {week_start} is not a Monday; "
+              f"use {last_monday(week_start)} for that week", file=sys.stderr)
+        return 2
+    try:
+        df = load_tasks(args.input)
+    except (OSError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
     m = compute_metrics(df, week_start)
 
     out_dir = Path(args.out_dir)

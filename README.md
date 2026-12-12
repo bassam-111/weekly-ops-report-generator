@@ -23,11 +23,15 @@ on time, what's overdue, who's carrying what, and what rolls into next week.
 ```bash
 pip install -r requirements.txt
 python weekly_report.py --week-start 2026-11-02
-# or default to the most recent Monday:
+# or default to the most recent Monday (for your own current task log;
+# the bundled sample is the week of 2-8 Nov 2026, so use --week-start
+# above to reproduce the sample output):
 python weekly_report.py
 ```
 
-Options: `--input` (task CSV), `--week-start YYYY-MM-DD`, `--out-dir`.
+Options: `--input` (task CSV), `--week-start YYYY-MM-DD` (must be a
+Monday), `--out-dir`. Missing columns or unparseable dates are
+reported as a clear error, not a traceback.
 
 ## Sample output
 
