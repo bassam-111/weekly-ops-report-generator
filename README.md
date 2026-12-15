@@ -22,9 +22,9 @@ on time, what's overdue, who's carrying what, and what rolls into next week.
 
 ```bash
 pip install -r requirements.txt
-python weekly_report.py --week-start 2026-11-02
+python weekly_report.py --week-start 2027-01-11
 # or default to the most recent Monday (for your own current task log;
-# the bundled sample is the week of 2-8 Nov 2026, so use --week-start
+# the bundled sample is the week of 11-17 Jan 2027, so use --week-start
 # above to reproduce the sample output):
 python weekly_report.py
 ```
@@ -36,10 +36,10 @@ reported as a clear error, not a traceback.
 ## Sample output
 
 ```
-Week: 2026-11-02 to 2026-11-08
+Week: 2027-01-11 to 2027-01-17
 Completed: 13 | Created: 21 | Open: 11 | Overdue: 3 | Blocked: 2
 On-time delivery: 76.9%
-Report: output/weekly-report-2026-11-02.md
+Report: output/weekly-report-2027-01-11.md
 Summary: output/summary-by-owner.csv
 ```
 
@@ -53,9 +53,9 @@ From the generated report:
 - Blocked tasks: **2**
 
 ## Blocked — needs attention
-- **T-116** — Escalate unresolved ticket #9912 (Ayesha, due 2026-11-02):
+- **T-116** — Escalate unresolved ticket #9912 (Ayesha, due 2027-01-11):
   Vendor has not responded in 6 days
-- **T-122** — Follow up on invoice dispute #771 (Ayesha, due 2026-11-04):
+- **T-122** — Follow up on invoice dispute #771 (Ayesha, due 2027-01-13):
   Client finance contact on leave
 ```
 
@@ -75,8 +75,8 @@ frameworks beyond Pandas. All sample data is fictional.
 
 - `weekly_report.py` — the report generator (CLI)
 - `test_weekly_report.py` — unit tests for the metrics and rendering
-- `data/tasks.csv` — 24 fictional tasks for the week of 2–8 Nov 2026
-- `output/weekly-report-2026-11-02.md` — sample generated report
+- `data/tasks.csv` — 24 fictional tasks for the week of 11–17 Jan 2027
+- `output/weekly-report-2027-01-11.md` — sample generated report
 - `output/summary-by-owner.csv` — sample per-owner summary
 - `requirements.txt` — pandas, pytest
 

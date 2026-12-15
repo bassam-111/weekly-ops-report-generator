@@ -6,7 +6,7 @@ blockers, and what carries over into next week.
 
 Usage:
     python weekly_report.py [--input data/tasks.csv]
-                            [--week-start 2026-11-02]
+                            [--week-start 2027-01-11]
                             [--out-dir output]
 
 The week is Monday-Sunday starting at --week-start (defaults to the most
